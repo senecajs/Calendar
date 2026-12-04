@@ -1,5 +1,9 @@
 /* Copyright © 2024–2026 Seneca Project Contributors, MIT License. */
 
+import { isDeepStrictEqual } from 'node:util'
+import { describe, test, mock } from 'node:test'
+import assert from 'node:assert/strict'
+
 import Seneca from 'seneca'
 
 import CalendarDoc from '../src/CalendarDoc'
@@ -15,7 +19,7 @@ const MS_HOUR = 60 * 60 * 1000
 
 describe('Calendar', () => {
   test('load-plugin', async () => {
-    expect(CalendarDoc).toBeDefined()
+    assert.notEqual(CalendarDoc, undefined)
     const seneca = Seneca({ legacy: false })
       .test()
       .use('@seneca/entity')
@@ -39,7 +43,7 @@ describe('Calendar', () => {
       tags: ['infra'],
       meta: { host: 'api.example.com' },
     })
-    expect(add0).toMatchObject({
+    assert.partialDeepStrictEqual(add0, {
       ok: true,
       event: {
         key: 'tls-api',
@@ -51,40 +55,41 @@ describe('Calendar', () => {
         recurrence: 'none',
       },
     })
+    assert.deepEqual(add0.event.notifiedStages, [])
 
     const addDup = await seneca.post('sys:calendar,add:event', {
       key: 'tls-api',
       due: due + 1,
     })
-    expect(addDup).toMatchObject({ ok: false, why: 'key-exists' })
+    assert.partialDeepStrictEqual(addDup, { ok: false, why: 'key-exists' })
 
     const addExisting = await seneca.post('sys:calendar,add:event', {
       key: 'tls-api',
       due: due + 1,
       existing: true,
     })
-    expect(addExisting).toMatchObject({
+    assert.partialDeepStrictEqual(addExisting, {
       ok: true,
       why: 'existing',
       event: { key: 'tls-api', due },
     })
 
     const get0 = await seneca.post('sys:calendar,get:event,key:tls-api')
-    expect(get0).toMatchObject({ ok: true, event: { key: 'tls-api' } })
+    assert.partialDeepStrictEqual(get0, { ok: true, event: { key: 'tls-api' } })
 
     const getMissing = await seneca.post('sys:calendar,get:event,key:nope')
-    expect(getMissing).toMatchObject({ ok: false, event: undefined })
+    assert.partialDeepStrictEqual(getMissing, { ok: false, event: undefined })
 
     const list0 = await seneca.post('sys:calendar,list:event')
-    expect(list0.ok).toBe(true)
-    expect(list0.list).toHaveLength(1)
+    assert.equal(list0.ok, true)
+    assert.equal(list0.list.length, 1)
 
     const upd0 = await seneca.post('sys:calendar,update:event', {
       key: 'tls-api',
       title: 'API cert renewal (prod)',
       severity: 'critical',
     })
-    expect(upd0).toMatchObject({
+    assert.partialDeepStrictEqual(upd0, {
       ok: true,
       event: { title: 'API cert renewal (prod)', severity: 'critical' },
     })
@@ -93,16 +98,19 @@ describe('Calendar', () => {
       key: 'missing',
       title: 'x',
     })
-    expect(updMissing).toMatchObject({ ok: false, why: 'key-not-found' })
+    assert.partialDeepStrictEqual(updMissing, {
+      ok: false,
+      why: 'key-not-found',
+    })
 
     const rem0 = await seneca.post('sys:calendar,remove:event,key:tls-api')
-    expect(rem0).toMatchObject({ ok: true, event: { key: 'tls-api' } })
+    assert.partialDeepStrictEqual(rem0, { ok: true, event: { key: 'tls-api' } })
 
     const rem1 = await seneca.post('sys:calendar,remove:event,key:tls-api')
-    expect(rem1).toMatchObject({ ok: false, why: 'key-not-found' })
+    assert.partialDeepStrictEqual(rem1, { ok: false, why: 'key-not-found' })
 
     const list1 = await seneca.post('sys:calendar,list:event')
-    expect(list1.list).toHaveLength(0)
+    assert.equal(list1.list.length, 0)
   })
 
 
@@ -114,19 +122,19 @@ describe('Calendar', () => {
       key: 'tls/api#1',
       due,
     })
-    expect(bad).toMatchObject({ ok: false, why: 'invalid-key' })
+    assert.partialDeepStrictEqual(bad, { ok: false, why: 'invalid-key' })
 
     const badQ = await seneca.post('sys:calendar,add:event', {
       key: 'has?query',
       due,
     })
-    expect(badQ).toMatchObject({ ok: false, why: 'invalid-key' })
+    assert.partialDeepStrictEqual(badQ, { ok: false, why: 'invalid-key' })
 
     const good = await seneca.post('sys:calendar,add:event', {
       key: 'tls.api_v1:prod-2',
       due,
     })
-    expect(good).toMatchObject({
+    assert.partialDeepStrictEqual(good, {
       ok: true,
       event: { key: 'tls.api_v1:prod-2', id: 'tls.api_v1:prod-2' },
     })
@@ -134,7 +142,10 @@ describe('Calendar', () => {
     const got = await seneca.post('sys:calendar,get:event', {
       key: 'tls.api_v1:prod-2',
     })
-    expect(got).toMatchObject({ ok: true, event: { key: 'tls.api_v1:prod-2' } })
+    assert.partialDeepStrictEqual(got, {
+      ok: true,
+      event: { key: 'tls.api_v1:prod-2' },
+    })
   })
 
 
@@ -150,17 +161,18 @@ describe('Calendar', () => {
     })
 
     let dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes).toMatchObject({ ok: true, list: [] })
+    assert.partialDeepStrictEqual(dueRes, { ok: true, list: [] })
+    assert.deepEqual(dueRes.list, [])
 
     now = due - 7 * MS_DAY
     dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes.list).toHaveLength(1)
-    expect(dueRes.list[0].key).toBe('secret-a')
+    assert.equal(dueRes.list.length, 1)
+    assert.equal(dueRes.list[0].key, 'secret-a')
 
     dueRes = await seneca.post('sys:calendar,due:events', {
       now: due - 10 * MS_DAY,
     })
-    expect(dueRes.list).toHaveLength(0)
+    assert.equal(dueRes.list.length, 0)
   })
 
 
@@ -184,26 +196,26 @@ describe('Calendar', () => {
 
     now = due - 30 * MS_DAY
     let res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified).toHaveLength(1)
-    expect(res.notified[0].stages).toEqual([30 * MS_DAY])
-    expect(notified).toHaveLength(1)
+    assert.equal(res.notified.length, 1)
+    assert.deepEqual(res.notified[0].stages, [30 * MS_DAY])
+    assert.equal(notified.length, 1)
 
     res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified).toHaveLength(0)
-    expect(notified).toHaveLength(1)
+    assert.equal(res.notified.length, 0)
+    assert.equal(notified.length, 1)
 
     now = due - 7 * MS_DAY
     res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified).toHaveLength(1)
-    expect(res.notified[0].stages).toEqual([7 * MS_DAY])
-    expect(notified).toHaveLength(2)
+    assert.equal(res.notified.length, 1)
+    assert.deepEqual(res.notified[0].stages, [7 * MS_DAY])
+    assert.equal(notified.length, 2)
 
     now = due
     res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified[0].stages.sort((a: number, b: number) => b - a)).toEqual([
-      MS_DAY,
-      0,
-    ])
+    assert.deepEqual(
+      res.notified[0].stages.sort((a: number, b: number) => b - a),
+      [MS_DAY, 0],
+    )
   })
 
 
@@ -241,51 +253,54 @@ describe('Calendar', () => {
     })
 
     const res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified.map((n: any) => n.key).sort()).toEqual(['ev-c'])
-    expect(res.failed.map((f: any) => f.key).sort()).toEqual(['ev-a', 'ev-b'])
+    assert.deepEqual(res.notified.map((n: any) => n.key).sort(), ['ev-c'])
+    assert.deepEqual(res.failed.map((f: any) => f.key).sort(), ['ev-a', 'ev-b'])
 
     const a = await seneca.post('sys:calendar,get:event,key:ev-a')
     const b = await seneca.post('sys:calendar,get:event,key:ev-b')
     const c = await seneca.post('sys:calendar,get:event,key:ev-c')
-    expect(a.event.notifiedStages).toEqual([])
-    expect(b.event.notifiedStages).toEqual([])
-    expect(c.event.notifiedStages).toEqual([0])
+    assert.deepEqual(a.event.notifiedStages, [])
+    assert.deepEqual(b.event.notifiedStages, [])
+    assert.deepEqual(c.event.notifiedStages, [0])
 
     let notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(3)
+    assert.equal(notes.list.length, 3)
     const byKey: any = {}
     for (const n of notes.list) byKey[n.event_key] = n
-    expect(byKey['ev-a'].delivered).toBe(false)
-    expect(byKey['ev-a'].attempts).toBe(1)
-    expect(byKey['ev-b'].delivered).toBe(false)
-    expect(byKey['ev-c'].delivered).toBe(true)
+    assert.equal(byKey['ev-a'].delivered, false)
+    assert.equal(byKey['ev-a'].attempts, 1)
+    assert.equal(byKey['ev-b'].delivered, false)
+    assert.equal(byKey['ev-c'].delivered, true)
 
     // Re-poll while still failing: upsert same rows (no unbounded growth)
     await seneca.post('sys:calendar,notify:due')
     notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(3)
+    assert.equal(notes.list.length, 3)
     for (const n of notes.list) byKey[n.event_key] = n
-    expect(byKey['ev-a'].attempts).toBe(2)
-    expect(byKey['ev-b'].attempts).toBe(2)
-    expect(byKey['ev-c'].attempts).toBe(1) // success not retried
+    assert.equal(byKey['ev-a'].attempts, 2)
+    assert.equal(byKey['ev-b'].attempts, 2)
+    assert.equal(byKey['ev-c'].attempts, 1) // success not retried
 
     // Retry after fixing A — stage should fire once and stick
     failA = false
     const retry = await seneca.post('sys:calendar,notify:due')
-    expect(retry.notified.map((n: any) => n.key).sort()).toEqual(['ev-a'])
-    expect(retry.failed.map((f: any) => f.key)).toContain('ev-b')
+    assert.deepEqual(retry.notified.map((n: any) => n.key).sort(), ['ev-a'])
+    assert.ok(retry.failed.map((f: any) => f.key).includes('ev-b'))
 
     const a2 = await seneca.post('sys:calendar,get:event,key:ev-a')
-    expect(a2.event.notifiedStages).toEqual([0])
+    assert.deepEqual(a2.event.notifiedStages, [0])
 
     notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(3)
+    assert.equal(notes.list.length, 3)
     for (const n of notes.list) byKey[n.event_key] = n
-    expect(byKey['ev-a'].delivered).toBe(true)
-    expect(byKey['ev-a'].attempts).toBe(3)
+    assert.equal(byKey['ev-a'].delivered, true)
+    assert.equal(byKey['ev-a'].attempts, 3)
 
     const retry2 = await seneca.post('sys:calendar,notify:due')
-    expect(retry2.notified.find((n: any) => n.key === 'ev-a')).toBeUndefined()
+    assert.equal(
+      retry2.notified.find((n: any) => n.key === 'ev-a'),
+      undefined,
+    )
   })
 
 
@@ -312,28 +327,37 @@ describe('Calendar', () => {
     })
 
     const bad = await seneca.post('sys:calendar,notify:due', { digest: true })
-    expect(bad.notified).toHaveLength(0)
-    expect(bad.failed.map((f: any) => f.key).sort()).toEqual(['dg-a', 'dg-b'])
+    assert.equal(bad.notified.length, 0)
+    assert.deepEqual(bad.failed.map((f: any) => f.key).sort(), ['dg-a', 'dg-b'])
 
     const a0 = await seneca.post('sys:calendar,get:event,key:dg-a')
-    expect(a0.event.notifiedStages).toEqual([])
+    assert.deepEqual(a0.event.notifiedStages, [])
 
     let notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(2)
-    expect(notes.list.every((n: any) => n.delivered === false)).toBe(true)
+    assert.equal(notes.list.length, 2)
+    assert.equal(
+      notes.list.every((n: any) => n.delivered === false),
+      true,
+    )
 
     // Second failed digest upserts, does not duplicate
     await seneca.post('sys:calendar,notify:due', { digest: true })
     notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(2)
-    expect(notes.list.every((n: any) => n.attempts === 2)).toBe(true)
+    assert.equal(notes.list.length, 2)
+    assert.equal(
+      notes.list.every((n: any) => n.attempts === 2),
+      true,
+    )
 
     fail = false
     const ok = await seneca.post('sys:calendar,notify:due', { digest: true })
-    expect(ok.notified.map((n: any) => n.key).sort()).toEqual(['dg-a', 'dg-b'])
+    assert.deepEqual(ok.notified.map((n: any) => n.key).sort(), ['dg-a', 'dg-b'])
     notes = await seneca.post('sys:calendar,list:notifications')
-    expect(notes.list.length).toBe(2)
-    expect(notes.list.every((n: any) => n.delivered === true)).toBe(true)
+    assert.equal(notes.list.length, 2)
+    assert.equal(
+      notes.list.every((n: any) => n.delivered === true),
+      true,
+    )
   })
 
 
@@ -356,10 +380,10 @@ describe('Calendar', () => {
     })
 
     const res = await seneca.post('sys:calendar,notify:due')
-    expect(res.notified).toHaveLength(1)
-    expect(hookPayloads).toHaveLength(1)
-    expect(hookPayloads[0].event.key).toBe('hook-ev')
-    expect(hookPayloads[0].stages).toContain(0)
+    assert.equal(res.notified.length, 1)
+    assert.equal(hookPayloads.length, 1)
+    assert.equal(hookPayloads[0].event.key, 'hook-ev')
+    assert.ok(hookPayloads[0].stages.includes(0))
   })
 
 
@@ -377,7 +401,7 @@ describe('Calendar', () => {
 
     await seneca.post('sys:calendar,notify:due')
     const ack0 = await seneca.post('sys:calendar,ack:event,key:weekly-check')
-    expect(ack0).toMatchObject({
+    assert.partialDeepStrictEqual(ack0, {
       ok: true,
       event: {
         status: 'active',
@@ -386,6 +410,7 @@ describe('Calendar', () => {
         lastNotified: null,
       },
     })
+    assert.deepEqual(ack0.event.notifiedStages, [])
 
     await seneca.post('sys:calendar,add:event', {
       key: 'once',
@@ -393,15 +418,19 @@ describe('Calendar', () => {
       recurrence: 'none',
     })
     const ack1 = await seneca.post('sys:calendar,ack:event,key:once')
-    expect(ack1).toMatchObject({
+    assert.partialDeepStrictEqual(ack1, {
       ok: true,
       event: { status: 'acknowledged', notifiedStages: [] },
     })
+    assert.deepEqual(ack1.event.notifiedStages, [])
 
     // acknowledged (non-active) is not due
     now = due + 1000
     let dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes.list.find((e: any) => e.key === 'once')).toBeUndefined()
+    assert.equal(
+      dueRes.list.find((e: any) => e.key === 'once'),
+      undefined,
+    )
 
     await seneca.post('sys:calendar,add:event', {
       key: 'once-done',
@@ -412,7 +441,7 @@ describe('Calendar', () => {
       key: 'once-done',
       done: true,
     })
-    expect(ack2).toMatchObject({
+    assert.partialDeepStrictEqual(ack2, {
       ok: true,
       event: { status: 'done' },
     })
@@ -434,29 +463,29 @@ describe('Calendar', () => {
       title: 'mutated',
       severity: 'nope',
     })
-    expect(bad).toMatchObject({ ok: false, why: 'invalid-severity' })
+    assert.partialDeepStrictEqual(bad, { ok: false, why: 'invalid-severity' })
 
     const got = await seneca.post('sys:calendar,get:event,key:upd-me')
-    expect(got.event.title).toBe('keep')
-    expect(got.event.severity).toBe('info')
+    assert.equal(got.event.title, 'keep')
+    assert.equal(got.event.severity, 'info')
   })
 
 
   test('monthly-yearly-calendar-arithmetic', () => {
     const jan31 = Date.UTC(2026, 0, 31, 12, 0, 0)
     const feb = new Date(nextDue(jan31, 'monthly'))
-    expect(feb.getUTCFullYear()).toBe(2026)
-    expect(feb.getUTCMonth()).toBe(1)
-    expect(feb.getUTCDate()).toBe(28)
+    assert.equal(feb.getUTCFullYear(), 2026)
+    assert.equal(feb.getUTCMonth(), 1)
+    assert.equal(feb.getUTCDate(), 28)
 
     const feb28 = Date.UTC(2025, 1, 28, 12, 0, 0)
     const nextYear = new Date(nextDue(feb28, 'yearly'))
-    expect(nextYear.getUTCFullYear()).toBe(2026)
-    expect(nextYear.getUTCMonth()).toBe(1)
-    expect(nextYear.getUTCDate()).toBe(28)
+    assert.equal(nextYear.getUTCFullYear(), 2026)
+    assert.equal(nextYear.getUTCMonth(), 1)
+    assert.equal(nextYear.getUTCDate(), 28)
 
-    expect(nextDue(1000, 'interval-ms', 500)).toBe(1500)
-    expect(nextDue(1000, 'daily')).toBe(1000 + MS_DAY)
+    assert.equal(nextDue(1000, 'interval-ms', 500), 1500)
+    assert.equal(nextDue(1000, 'daily'), 1000 + MS_DAY)
   })
 
 
@@ -472,9 +501,9 @@ describe('Calendar', () => {
 
     const ack0 = await seneca.post('sys:calendar,ack:event,key:monthly-cert')
     const rolled = new Date(ack0.event.due)
-    expect(rolled.getUTCMonth()).toBe(1)
-    expect(rolled.getUTCDate()).toBe(28)
-    expect(rolled.getUTCHours()).toBe(15)
+    assert.equal(rolled.getUTCMonth(), 1)
+    assert.equal(rolled.getUTCDate(), 28)
+    assert.equal(rolled.getUTCHours(), 15)
   })
 
 
@@ -491,14 +520,14 @@ describe('Calendar', () => {
 
     await seneca.post('sys:calendar,notify:due')
     let get0 = await seneca.post('sys:calendar,get:event,key:snooze-me')
-    expect(get0.event.notifiedStages.length).toBeGreaterThan(0)
+    assert.ok(get0.event.notifiedStages.length > 0)
 
     const until = due + 2 * MS_DAY
     const snooze0 = await seneca.post('sys:calendar,snooze:event', {
       key: 'snooze-me',
       until,
     })
-    expect(snooze0).toMatchObject({
+    assert.partialDeepStrictEqual(snooze0, {
       ok: true,
       event: {
         status: 'snoozed',
@@ -507,17 +536,18 @@ describe('Calendar', () => {
         lastNotified: null,
       },
     })
+    assert.deepEqual(snooze0.event.notifiedStages, [])
 
     let dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes.list).toHaveLength(0)
+    assert.equal(dueRes.list.length, 0)
 
     now = due + MS_DAY
     dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes.list).toHaveLength(0)
+    assert.equal(dueRes.list.length, 0)
 
     now = until + 1
     dueRes = await seneca.post('sys:calendar,due:events')
-    expect(dueRes.list).toHaveLength(1)
+    assert.equal(dueRes.list.length, 1)
 
     const notified: any[] = []
     seneca.message('sys:calendar,hook:notify', async function (msg: any) {
@@ -526,8 +556,8 @@ describe('Calendar', () => {
     })
 
     const nres = await seneca.post('sys:calendar,notify:due')
-    expect(nres.notified.length).toBe(1)
-    expect(notified.length).toBe(1)
+    assert.equal(nres.notified.length, 1)
+    assert.equal(notified.length, 1)
   })
 
 
@@ -552,15 +582,15 @@ describe('Calendar', () => {
     })
 
     const res = await seneca.post('sys:calendar,export:ics')
-    expect(res.ok).toBe(true)
-    expect(res.count).toBe(2)
-    expect(res.ics).toContain('BEGIN:VCALENDAR')
-    expect(res.ics).toContain('BEGIN:VEVENT')
-    expect(res.ics).toContain('UID:ics-yearly')
-    expect(res.ics).toContain('SUMMARY:Yearly cert')
-    expect(res.ics).toContain('RRULE:FREQ=YEARLY')
-    expect(res.ics).toContain('CATEGORIES:warn,tls')
-    expect(res.ics).not.toMatch(/UID:ics-once[\s\S]*RRULE/)
+    assert.equal(res.ok, true)
+    assert.equal(res.count, 2)
+    contains(res.ics, 'BEGIN:VCALENDAR')
+    contains(res.ics, 'BEGIN:VEVENT')
+    contains(res.ics, 'UID:ics-yearly')
+    contains(res.ics, 'SUMMARY:Yearly cert')
+    contains(res.ics, 'RRULE:FREQ=YEARLY')
+    contains(res.ics, 'CATEGORIES:warn,tls')
+    assert.doesNotMatch(res.ics, /UID:ics-once[\s\S]*RRULE/)
 
     // Helper round-trip of key fields
     const built = buildIcs([
@@ -573,9 +603,9 @@ describe('Calendar', () => {
         recurrence: 'weekly',
       },
     ])
-    expect(built).toContain('UID:x')
-    expect(built).toContain('RRULE:FREQ=WEEKLY')
-    expect(built).toContain('DTSTART:20260715T120000Z')
+    contains(built, 'UID:x')
+    contains(built, 'RRULE:FREQ=WEEKLY')
+    contains(built, 'DTSTART:20260715T120000Z')
   })
 
 
@@ -603,20 +633,20 @@ describe('Calendar', () => {
     })
 
     const res = await seneca.post('sys:calendar,notify:due', { digest: true })
-    expect(res.digest).toBe(true)
-    expect(payloads).toHaveLength(1)
-    expect(payloads[0].digest).toBe(true)
-    expect(payloads[0].events).toHaveLength(2)
-    expect(res.notified.map((n: any) => n.key).sort()).toEqual(['d1', 'd2'])
+    assert.equal(res.digest, true)
+    assert.equal(payloads.length, 1)
+    assert.equal(payloads[0].digest, true)
+    assert.equal(payloads[0].events.length, 2)
+    assert.deepEqual(res.notified.map((n: any) => n.key).sort(), ['d1', 'd2'])
 
     const d1 = await seneca.post('sys:calendar,get:event,key:d1')
     const d2 = await seneca.post('sys:calendar,get:event,key:d2')
-    expect(d1.event.notifiedStages).toEqual([0])
-    expect(d2.event.notifiedStages).toEqual([0])
+    assert.deepEqual(d1.event.notifiedStages, [0])
+    assert.deepEqual(d2.event.notifiedStages, [0])
 
     const again = await seneca.post('sys:calendar,notify:due', { digest: true })
-    expect(again.notified).toHaveLength(0)
-    expect(payloads).toHaveLength(1)
+    assert.equal(again.notified.length, 0)
+    assert.equal(payloads.length, 1)
   })
 
 
@@ -633,7 +663,7 @@ describe('Calendar', () => {
 
     // No hook → no-op
     const noop = await seneca.post('sys:calendar,refresh:event,key:live-tls')
-    expect(noop).toMatchObject({
+    assert.partialDeepStrictEqual(noop, {
       ok: true,
       changed: false,
       why: 'no-source-hook',
@@ -651,30 +681,31 @@ describe('Calendar', () => {
     const refreshed = await seneca.post(
       'sys:calendar,refresh:event,key:live-tls',
     )
-    expect(refreshed).toMatchObject({
+    assert.partialDeepStrictEqual(refreshed, {
       ok: true,
       changed: true,
       event: { due: next, notifiedStages: [] },
     })
+    assert.deepEqual(refreshed.event.notifiedStages, [])
 
     const batch = await seneca.post('sys:calendar,refresh:events')
-    expect(batch.ok).toBe(true)
-    expect(batch.list[0].changed).toBe(false) // same due returned
+    assert.equal(batch.ok, true)
+    assert.equal(batch.list[0].changed, false) // same due returned
   })
 
 
   test('crossedStages-helper', () => {
     const due = 1_000_000
-    expect(crossedStages(due, [1000, 100], due - 2000)).toEqual([])
-    expect(crossedStages(due, [1000, 100], due - 1000)).toEqual([1000])
-    expect(crossedStages(due, [1000, 100], due - 50)).toEqual([1000, 100])
-    expect(crossedStages(due, [1000, 100], due)).toEqual([1000, 100, 0])
+    assert.deepEqual(crossedStages(due, [1000, 100], due - 2000), [])
+    assert.deepEqual(crossedStages(due, [1000, 100], due - 1000), [1000])
+    assert.deepEqual(crossedStages(due, [1000, 100], due - 50), [1000, 100])
+    assert.deepEqual(crossedStages(due, [1000, 100], due), [1000, 100, 0])
   })
 
 
   test('tick-clears-on-close', async () => {
-    const setSpy = jest.spyOn(global, 'setInterval')
-    const clearSpy = jest.spyOn(global, 'clearInterval')
+    const setSpy = mock.method(global, 'setInterval')
+    const clearSpy = mock.method(global, 'clearInterval')
 
     try {
       const seneca = makeSeneca({
@@ -682,18 +713,20 @@ describe('Calendar', () => {
       })
       await seneca.ready()
 
-      const i = setSpy.mock.calls.findIndex((call) => 60_000 === call[1])
-      expect(i).toBeGreaterThanOrEqual(0)
-      const timer = setSpy.mock.results[i].value
-      expect(clearSpy).not.toHaveBeenCalledWith(timer)
+      const i = setSpy.mock.calls.findIndex(
+        (call: any) => 60_000 === call.arguments[1],
+      )
+      assert.ok(i >= 0)
+      const timer = setSpy.mock.calls[i].result
+      assert.ok(!calledWith(clearSpy, [timer]))
 
       await new Promise<void>((resolve, reject) => {
         seneca.close((err: any) => (err ? reject(err) : resolve()))
       })
-      expect(clearSpy).toHaveBeenCalledWith(timer)
+      assert.ok(calledWith(clearSpy, [timer]))
     } finally {
-      setSpy.mockRestore()
-      clearSpy.mockRestore()
+      setSpy.mock.restore()
+      clearSpy.mock.restore()
     }
   })
 })
@@ -705,4 +738,19 @@ function makeSeneca(opts: any = {}) {
     .use('@seneca/entity')
     .use(Calendar, opts)
   return seneca
+}
+
+
+// jest toContain on a string.
+function contains(text: any, part: string) {
+  assert.equal(typeof text, 'string')
+  assert.ok(text.includes(part), 'expected to contain: ' + part)
+}
+
+
+// jest toHaveBeenCalledWith: some call has these arguments.
+function calledWith(spy: any, args: any[]) {
+  return spy.mock.calls.some((call: any) =>
+    isDeepStrictEqual(call.arguments, args),
+  )
 }
