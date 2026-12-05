@@ -144,15 +144,22 @@ If you're using this module and need help, you can:
 
 ## Contributing
 
-The plugin is written in TypeScript under `src/` and published from `dist/` —
-run `npm run build` before tests, since tests import behaviour from the built
-output and from `src/` via Jest. Documentation lives in `docs/` (Diátaxis).
+The plugin is written in TypeScript under `src/` and published from `dist/`.
+Documentation lives in `docs/` (Diátaxis).
+
+The tests run on the Node.js test runner (`node:test`) with
+`node:assert/strict`, on Node.js 24 or later (`.nvmrc` selects 24):
 
 ```sh
 npm install
 npm run build
 npm test
 ```
+
+The tests are TypeScript. `npm test` compiles them with `src/` into
+`dist-test/` with `tsc -p test`, runs them and prints a coverage report
+of `src/`. Run the tests whose names match a pattern with
+`TEST_PATTERN='notify' npm run test-some`.
 
 `seneca` and `@seneca/entity` are development dependencies, so
 `npm install` brings them.
