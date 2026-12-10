@@ -29,6 +29,7 @@ Promises are built into Seneca 4, so `seneca-promisify` is not needed.
 | [How-to guide](docs/how-to.md)     | Doing: seeding, clock injection, delivery, tick, recurrence.                    |
 | [Reference](docs/reference.md)     | Looking up: options, entity fields, every `sys:calendar` message.               |
 | [Explanation](docs/explanation.md) | Understanding: due windows vs notify stages, calendar recurrence, pluggable IO. |
+| [Scope](docs/scope.md)             | Boundaries: what the plugin does not do, and which absences are decisions.      |
 
 ## Quick Example
 
